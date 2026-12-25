@@ -2,6 +2,8 @@
 
 Halley's Comet in real time and in 3D, placed by NASA data. The project began with a BASIC program for the Amstrad, from a book my grandfather had.
 
+**[Open it in your browser](https://n-bermparis.github.io/Halley_Comet_Simulation/)**, with nothing to install.
+
 <img src="img/live-1986.jpg" alt="The comet in March 1986 with its white dust tail and blue gas tail">
 
 ## Run it
