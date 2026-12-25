@@ -234,14 +234,11 @@
     if (drawing) labels(S.render({ jd: state.jd, place: state.place, guides: $('guides').checked, constellations: $('constellations').checked, book: state.book, clock, fade: state.fade }, dt));
     if (real > .045 && document.hasFocus()) { if (++slow > 40 && dpr > .8) { dpr *= .8; slow = 0; size(); } } else slow = Math.max(0, slow - 2); // keep it smooth on slower machines
   }
-  function start(kept) {
+  function start() {
     try { S.init(canvas); drawing = true; $('wait').remove(); } catch (e) { $('wait').textContent = 'This browser cannot draw the 3D view, but the numbers still work.'; }
-    if (kept && kept.jd && !kept.live) { state.jd = kept.jd; state.live = false; }
-    if (drawing) { size(); view(kept && kept.mode || 'comet', true); new ResizeObserver(size).observe($('stage')); }
+    if (drawing) { size(); view('comet', true); new ResizeObserver(size).observe($('stage')); }
     readouts(); requestAnimationFrame(frame);
   }
   window.HALLEY_APP = { state, step1, size, jump, visit, view, readouts }; // for tests
-  const hot = window.claude && window.claude.hot;
-  if (hot && hot.snapshot) hot.snapshot(() => ({ jd: state.jd, live: state.live, mode: S.view.mode }));
-  if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);
+  start();
 })();
