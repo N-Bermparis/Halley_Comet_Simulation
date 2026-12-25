@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halley's Comet live</title>
+<meta name="claude:search" content="A real-time 3D view of Halley's Comet driven by NASA/JPL Horizons positions. Zoom from the 15 km nucleus to its whole orbit, watch the gas and dust tails in 1986 and 2061, or stand on Earth and see where to look, with compass direction and height. Dark planetarium look with real stars. Also runs a 1986 Amstrad BASIC program for the same orbit. Comet tracker, solar system simulator, orrery.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M9 23 29 3 14 26Z' fill='%238fb0ff'/%3E%3Ccircle cx='9' cy='23' r='6' fill='%23ffe3b8'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:Jost;src:url(fonts/jost-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Jost;src:url(fonts/jost-latin-ext-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F,U+2C60-2C7F,U+A720-A7FF}
+:root{color-scheme:dark;--bg:#0b0815;--panel:#130f22;--ink:#f4eee2;--soft:#b3abc6;--line:#2b2542;--ion:#8fb0ff;--dust:#ffe3b8}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.45 Jost,Futura,"Century Gothic",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--ion);outline-offset:2px}
+.btn{min-height:44px;padding:0 16px;border-radius:22px;background:#251e3d;white-space:nowrap}
+.btn:hover{background:#342a55}
+.btn[aria-pressed=true],.btn[aria-current=true]{background:var(--ink);color:#140f24}
+select,input[type=number]{min-height:44px;background:#251e3d;border:0;border-radius:10px;padding:0 12px}
+#app{height:100%;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr) 348px;grid-template-areas:"stage panel" "dock panel"}
+@media(max-width:859px){#app{grid-template:minmax(0,1fr) auto minmax(150px,32%)/minmax(0,1fr);grid-template-areas:"stage" "dock" "panel"}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+
+<style>
+#stage{grid-area:stage;position:relative;overflow:hidden;background:#050309}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#view:active{cursor:grabbing}#view:focus-visible{outline-offset:-3px}
+#head{position:absolute;left:0;top:0;right:0;padding:18px 20px 40px;pointer-events:none;background:linear-gradient(#080512cc,#08051200)}
+#head>*{pointer-events:auto}
+h1{font-size:clamp(26px,3.4vw,40px);line-height:1.05;font-weight:500;margin:0;letter-spacing:-.01em;width:max-content;max-width:100%}
+#clock{margin:4px 0 12px;color:var(--soft);width:max-content;max-width:100%}
+#clock b{font-weight:500;color:var(--ink)}
+#views{display:flex;flex-wrap:wrap;gap:6px;width:max-content;max-width:100%}
+#labels{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#labels>*{position:absolute;left:0;top:0;white-space:nowrap;will-change:transform;text-shadow:0 0 6px #050309,0 0 2px #050309}
+.body{font-size:15px;color:var(--soft);pointer-events:auto;padding:6px 8px;margin:-6px -8px}
+.body.main{color:var(--ink);font-weight:500;font-size:17px}
+.way{color:var(--dust);font-size:15px}
+.con{font-size:14px;color:#8d95c9}.star{font-size:13px;color:#a49db8}.dir{font-size:17px;font-weight:600;color:var(--ink)}
+#tools{position:absolute;left:16px;right:16px;bottom:14px;display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;pointer-events:none}
+#tools>*{pointer-events:auto}#tools label{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;text-shadow:0 0 6px #050309}
+#tools input{width:18px;height:18px;accent-color:var(--ion)}#tools div{display:flex;flex-wrap:wrap;gap:0 18px}#tools .near{gap:6px}
+#wait{position:absolute;inset:0;display:grid;place-items:center;color:var(--soft);padding:24px;text-align:center}
+#tools .slim{display:none}
+@media(max-width:600px){#tools .wide{display:none}#tools .slim{display:inline}#tools div{gap:0 12px}#head{padding:12px 14px 30px}#clock{margin:2px 0 8px;font-size:15px}#views .btn{padding:0 12px;font-size:15px;min-height:40px}#tools{left:12px;right:12px;bottom:8px;font-size:15px}}
+</style>
+<main id="stage">
+  <canvas id="view" tabindex="0" role="img" aria-label="3D view of Halley's Comet. Drag or use the arrow keys to turn, scroll or use plus and minus to zoom."></canvas>
+  <div id="wait">Drawing the comet…</div>
+  <div id="labels"></div>
+  <div id="head">
+    <h1>Halley's Comet</h1>
+    <p id="clock"></p>
+    <div id="views" role="group" aria-label="View">
+      <button class="btn" data-view="comet" aria-current="true">Beside it</button>
+      <button class="btn" data-view="orbit">Whole orbit</button>
+      <button class="btn" data-view="sky">From Earth</button>
+    </div>
+  </div>
+  <div id="tools">
+    <div class="near"><button class="btn" id="centre">Centre<span class="wide"> on Halley</span></button><button class="btn" id="nucleus" hidden><span class="wide">See the nucleus</span><span class="slim">Nucleus</span></button></div>
+    <div><label><input type="checkbox" id="guides" checked>Path</label><label><input type="checkbox" id="constellations">Constellations</label></div>
+  </div>
+</main>
+
+<style>
+#dock{grid-area:dock;background:var(--panel);padding:12px 20px 14px;display:grid;gap:4px 10px;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center}
+#play{width:104px;background:var(--ion);color:#0d0a1c;font-weight:500}#play:hover{background:#b4c9ff}
+#jumps{display:flex;gap:6px}#track{grid-column:1/-1}
+#time{width:100%;height:32px;margin:0;appearance:none;background:none;cursor:pointer;display:block}
+#time::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--ion) var(--at,50%),#3a3158 var(--at,50%))}
+#time::-moz-range-track{height:4px;border-radius:2px;background:#3a3158}#time::-moz-range-progress{height:4px;border-radius:2px;background:var(--ion)}
+#time::-webkit-slider-thumb{appearance:none;width:22px;height:22px;margin-top:-9px;border-radius:50%;background:var(--ink)}
+#time::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:var(--ink)}
+#years{position:relative;height:20px;font-size:14px;color:var(--soft);margin:0 11px}#years span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+@media(max-width:600px){#dock{padding:8px 12px;grid-template-columns:auto minmax(0,1fr)}#play{width:92px}#speed{width:100%}#gap{display:none}#jumps{grid-column:1/-1}#jumps .btn{flex:1;padding:0 6px;min-height:40px}#years{height:18px;font-size:13px}#years .less{display:none}}
+</style>
+<section id="dock" aria-label="Time">
+  <button class="btn" id="play">Pause</button>
+  <select id="speed" aria-label="Speed of time">
+    <option value="1.1574074074e-5">Real time</option><option value="0.0416666667">1 hour a second</option><option value="1">1 day a second</option>
+    <option value="10">10 days a second</option><option value="100">100 days a second</option><option value="365.25">1 year a second</option>
+  </select>
+  <span id="gap"></span>
+  <div id="jumps"><button class="btn" id="now" aria-pressed="true">Now</button><button class="btn" id="j1986">March 1986</button><button class="btn" id="j2061">July 2061</button></div>
+  <div id="track"><input id="time" type="range" min="0" max="10000" step="1" aria-label="Date"><div id="years" aria-hidden="true"></div></div>
+</section>
+
+<style>
+#panel{grid-area:panel;background:var(--panel);overflow-y:auto;padding:22px 22px 26px;border-left:1px solid var(--line)}
+#panel h2{font-size:21px;line-height:1.2;font-weight:500;margin:0 0 6px}
+#panel section+section{margin-top:22px;padding-top:20px;border-top:1px solid var(--line)}
+#far{white-space:nowrap;font-size:52px;line-height:1;font-weight:500;letter-spacing:-.02em;margin:0;color:var(--dust)}#far small{font-size:18px;letter-spacing:0;margin-left:8px;white-space:nowrap}
+#farnote{margin:6px 0 14px;color:var(--soft)}
+dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 14px}dt{color:var(--soft)}dd{margin:0;text-align:right}dd small{display:block;font-size:14px;color:var(--soft)}
+#moved{margin:14px 0 0;color:var(--ion)}
+#dials{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0 8px}#dials svg{width:100%;height:auto;display:block}
+#dials text{fill:var(--soft);font-size:13px;text-anchor:middle;dominant-baseline:central}
+#look{margin:0 0 12px}#best{margin:12px 0 0;color:var(--soft)}#best button{color:var(--ion);text-decoration:underline;text-underline-offset:3px;min-height:32px}
+#place{width:100%}#coords{display:flex;gap:8px;margin-top:8px}#coords label{flex:1;color:var(--soft);font-size:14px}#coords input{width:100%;color:var(--ink)}
+.quiet{color:var(--soft);font-size:15px;margin:0 0 12px;max-width:62ch}#source{margin:0}#source a{color:var(--ion)}
+@media(max-width:859px){#panel{border-left:0;border-top:1px solid var(--line);padding:16px 20px 22px}}
+@media(min-width:600px) and (max-width:859px){#panel{display:grid;grid-template-columns:1fr 1fr;gap:0 32px;align-content:start}#panel section+section{margin-top:0;border:0;padding-top:0}#panel section:nth-child(n+3){margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}}
+</style>
+<aside id="panel" aria-label="Where the comet is">
+  <section>
+    <h2 id="status"></h2>
+    <p id="far"></p><p id="farnote"></p>
+    <dl>
+      <dt>From Earth</dt><dd id="earth"></dd>
+      <dt>Speed</dt><dd id="pace"></dd>
+      <dt>Heading</dt><dd id="heading"></dd>
+      <dt>Brightness</dt><dd id="bright"></dd>
+      <dt>Nearest the Sun</dt><dd id="next"></dd>
+    </dl>
+    <p id="moved"></p>
+  </section>
+  <section>
+    <h2>Where to look</h2>
+    <p id="look"></p>
+    <select id="place" aria-label="Your place"></select>
+    <div id="coords" hidden><label>Latitude, north +<input id="lat" type="number" min="-90" max="90" step="0.01"></label><label>Longitude, east +<input id="lon" type="number" min="-180" max="180" step="0.01"></label></div>
+    <div id="dials">
+      <svg viewBox="0 0 140 140" role="img" aria-label="Compass direction"><circle cx="70" cy="70" r="50" fill="#1c1631"/><text x="70" y="10">N</text><text x="130" y="70">E</text><text x="70" y="130">S</text><text x="10" y="70">W</text><g id="needle"><path d="M70 24 79 70 61 70Z" fill="#ffe3b8"/><path d="M70 116 79 70 61 70Z" fill="#3a3158"/></g></svg>
+      <svg viewBox="0 0 140 140" role="img" aria-label="Height above the horizon"><path d="M22 96A84 84 0 0 1 106 12L106 96Z" transform="translate(128 0) scale(-1 1)" fill="#1c1631"/><path d="M12 96H128" stroke="#3a3158" stroke-width="2"/><g id="ray"><path d="M22 96H104" stroke="#ffe3b8" stroke-width="3"/><circle cx="106" cy="96" r="5" fill="#ffe3b8"/></g><text id="height" x="70" y="126"></text></svg>
+    </div>
+    <p id="best"></p>
+  </section>
+  <section>
+    <h2>The program from the book</h2>
+    <p class="quiet">The BASIC listing this project began with, running again and measured against NASA.</p>
+    <button class="btn" id="openbook">Run it</button>
+  </section>
+  <section><p class="quiet" id="source"></p></section>
+</aside>
+</div>
+
+<style>
+#book{width:min(760px,calc(100vw - 24px));max-height:calc(100% - 24px);padding:0;border:0;border-radius:14px;background:var(--panel);color:var(--ink);overflow:auto}
+#book::backdrop{background:#050309cc}
+#crt{display:block;width:100%;max-height:46vh;object-fit:contain;background:#00007f;image-rendering:pixelated}
+#book>div{padding:16px 20px 20px}#book h2{margin:0 0 8px;font-weight:500;font-size:22px}
+#versus{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin:0 0 14px}#versus div{display:grid}#versus b{font-size:clamp(22px,5vw,30px);font-weight:500;line-height:1.15}#versus span{color:var(--soft);font-size:15px}
+#bookbuttons{display:flex;flex-wrap:wrap;gap:8px}
+</style>
+<dialog id="book" aria-labelledby="booktitle">
+  <canvas id="crt" width="640" height="400" role="img" aria-label="The BASIC program's text screen: the Sun as a star, Earth as an o, the comet as an exclamation mark"></canvas>
+  <div>
+    <h2 id="booktitle">The orbit of comet Halley, for the Amstrad</h2>
+    <div id="versus"><div><b id="bmonth"></b><span id="bstep"></span></div><div><b id="bbook"></b><span>from the Sun, by the book</span></div><div><b id="bnasa"></b><span>from the Sun, by NASA</span></div></div>
+    <p class="quiet">The star is the Sun, the o is Earth, and the comet is an exclamation mark. After it rounds the Sun the program flips the mark over, so its tail always points away. The book treats the orbit as a parabola and solves it with Newton's method.</p>
+    <div id="bookbuttons"><button class="btn" id="overlay">Lay the book's orbit over NASA's</button><button class="btn" id="closebook">Close</button></div>
+  </div>
+</dialog>
+
+<script src="js/vendor/three.min.js"></script>
+<script src="data/halley.js"></script>
+<script src="data/sky.js"></script>
+<script src="js/ephemeris.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/book.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
