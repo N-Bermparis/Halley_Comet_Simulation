@@ -228,7 +228,7 @@
   function step1(real, dt, t) {
     if (state.live) state.jd = nowJd(); else if (state.playing && !drag) state.jd += state.rate * Math.min(real, .25);
     if (state.jd >= LAST) { state.jd = LAST; playing(false); }
-    if (fadeTo) { state.fade += (fadeTo.v > state.fade ? 1 : -1) * dt * 4; if (Math.abs(state.fade - fadeTo.v) < .12) { state.fade = fadeTo.v; const f = fadeTo; fadeTo = null; if (f.then) f.then(); } }
+    if (fadeTo) { const gap = fadeTo.v - state.fade, move = dt * 4; if (Math.abs(gap) > move) state.fade += Math.sign(gap) * move; else { state.fade = fadeTo.v; const f = fadeTo; fadeTo = null; if (f.then) f.then(); } } // never overshoots, however slow the frames
     if (t - lastRead > 160) { lastRead = t; readouts(); }
     tick();
     if (drawing) labels(S.render({ jd: state.jd, place: state.place, guides: $('guides').checked, constellations: $('constellations').checked, book: state.book, clock, fade: state.fade }, dt));
